@@ -306,11 +306,14 @@
         <h2>Sei am Tag 1 konform.</h2>
         <p>Die Schweizer E-ID startet Ende 2026. Sichere dir einen Pilot-Platz — begrenzt, kostenlos während der Testphase.</p>
         <form class="form" id="pilotForm" novalidate>
-          <input type="email" id="pilotEmail" placeholder="deine@shop.ch" aria-label="E-Mail-Adresse" required>
-          <button type="submit" class="btn btn-primary">Pilot-Platz sichern</button>
+          <input type="email" id="pilotEmail" name="email" placeholder="deine@shop.ch" aria-label="E-Mail-Adresse" required>
+          <!-- Honeypot gegen Bots: für Menschen unsichtbar, von Formspree ausgewertet -->
+          <input type="text" name="_gotcha" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px" aria-hidden="true">
+          <button type="submit" class="btn btn-primary" id="pilotSubmit">Pilot-Platz sichern</button>
         </form>
         <div class="form-note">Kein Spam. Nur eine Nachricht, wenn Priyah startklar ist.</div>
         <div class="form-ok" id="formOk">✓ Danke — du stehst auf der Pilot-Liste.</div>
+        <div class="form-ok" id="formErr" style="color:var(--swiss)">Etwas ging schief. Versuch es nochmal oder schreib direkt an hallo@priyah.ch.</div>
       </div>
     </div>
   </section>
@@ -331,16 +334,49 @@
 </footer>
 
 <script>
-  // Anmeldeformular: aktuell nur Demo (zeigt Bestätigung).
-  // ECHT: action an einen Dienst wie Formspree/Beehiiv/Resend hängen –
-  // ersetze den Block unten durch ein fetch() an deinen Endpunkt.
-  document.getElementById('pilotForm').addEventListener('submit', function(e){
+  // =====================================================================
+  //  FORMSPREE-ANBINDUNG
+  //  1. Konto erstellen auf formspree.io (Gratis-Plan reicht zum Start)
+  //  2. Neues Formular anlegen -> du bekommst eine ID wie "xyzabcd"
+  //  3. Ersetze unten NUR die ID im Endpunkt. Fertig.
+  // =====================================================================
+  var FORMSPREE_ENDPOINT = "https://formspree.io/f/xrenngzw";
+
+  var form = document.getElementById('pilotForm');
+  var okBox = document.getElementById('formOk');
+  var errBox = document.getElementById('formErr');
+  var submitBtn = document.getElementById('pilotSubmit');
+
+  form.addEventListener('submit', function(e){
     e.preventDefault();
+    errBox.style.display = 'none';
+
     var email = document.getElementById('pilotEmail');
     if(!email.value || !email.validity.valid){ email.focus(); return; }
-    // Platzhalter: hier würde die E-Mail an deinen Newsletter-Dienst gesendet.
-    this.style.display = 'none';
-    document.getElementById('formOk').style.display = 'block';
+
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Wird gesendet …';
+
+    // Daten an Formspree senden (AJAX, damit die Seite nicht wechselt)
+    fetch(FORMSPREE_ENDPOINT, {
+      method: 'POST',
+      headers: { 'Accept': 'application/json' },
+      body: new FormData(form)
+    })
+    .then(function(res){
+      if(res.ok){
+        form.style.display = 'none';
+        document.querySelector('.form-note').style.display = 'none';
+        okBox.style.display = 'block';
+      } else {
+        throw new Error('Formspree-Antwort nicht ok');
+      }
+    })
+    .catch(function(){
+      errBox.style.display = 'block';
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Pilot-Platz sichern';
+    });
   });
 </script>
 </body>
